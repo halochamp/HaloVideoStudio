@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HaloVideoStudio · MiniMax H3</title>
+<style>
+:root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#667085; --line:#e3e7ee; --accent:#2f6df6; --accent-ink:#fff;
+        --warn-bg:#fff4e5; --warn-ink:#8a4b00; --err-bg:#fdecec; --err-ink:#9b1c1c; --ok-bg:#e8f6ee; --ok-ink:#17653a; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.5 -apple-system, "Helvetica Neue", "Thonburi", sans-serif; background:var(--bg); color:var(--ink); }
+header { padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+header h1 { margin:0; font-size:19px; }
+header .badge { font-weight:600; background:#eef3ff; color:var(--accent); border-radius:6px; padding:2px 8px; font-size:13px; }
+header .lic { color:var(--muted); font-size:12.5px; flex:1 1 320px; }
+main { max-width:1180px; margin:18px auto; padding:0 16px; display:grid; grid-template-columns:minmax(300px,420px) 1fr; gap:18px; }
+@media (max-width:860px) { main { grid-template-columns:1fr; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+.card h2 { margin:0 0 10px; font-size:15px; }
+label { display:block; font-size:13px; color:var(--muted); margin:10px 0 3px; }
+textarea, input, select { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+textarea { min-height:104px; resize:vertical; }
+.row { display:grid; grid-template-columns:1.7fr 1fr 1fr; gap:10px; }
+.frames { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.frame { border:1px dashed var(--line); border-radius:8px; padding:8px; font-size:13px; color:var(--muted); min-height:92px; }
+.frame img { max-width:100%; max-height:90px; display:block; margin-top:6px; border-radius:6px; }
+button { font:inherit; border:0; border-radius:8px; padding:9px 14px; background:var(--accent); color:var(--accent-ink); cursor:pointer; }
+button.ghost { background:#eef1f6; color:var(--ink); }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.actions { display:flex; gap:10px; margin-top:14px; }
+.banner { border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13.5px; }
+.banner.warn { background:var(--warn-bg); color:var(--warn-ink); }
+.banner.err { background:var(--err-bg); color:var(--err-ink); }
+.banner.ok { background:var(--ok-bg); color:var(--ok-ink); }
+.bar { height:10px; background:#e9edf4; border-radius:6px; overflow:hidden; margin:8px 0; }
+.bar > div { height:100%; background:var(--accent); width:0; transition:width .4s; }
+.muted { color:var(--muted); font-size:13px; }
+video { width:100%; border-radius:10px; background:#000; max-height:60vh; }
+.kv { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; color:var(--muted); margin-top:8px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+.thumb { border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; background:#fff; }
+.thumb img { width:100%; display:block; aspect-ratio:16/9; object-fit:cover; background:#e9edf4; }
+.thumb div { padding:6px 8px; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HaloVideoStudio</h1><span class="badge">MiniMax H3</span>
+  <span class="lic" id="license">สร้างวิดีโอพร้อมเสียงจากข้อความหรือรูปด้วย MiniMax H3 (mmh3turbo บน MLX) · ใช้ได้ทั่วโลกยกเว้น EU, UK, เกาหลีใต้, สหรัฐฯ และห้ามใช้หรือแสดงผลลัพธ์นอกพื้นที่ที่อนุญาต</span>
+</header>
+<main>
+<section>
+  <div id="banners"></div>
+  <div class="card">
+    <h2>สั่งสร้างวิดีโอ</h2>
+    <label for="prompt">คำบรรยายภาพ (prompt) · เขียนเป็นภาษาอังกฤษ (ทดสอบแล้ว: H3 ไม่เข้าใจ prompt ภาษาไทย)</label>
+    <textarea id="prompt" placeholder="A red fox runs through fresh snow at sunrise, handheld camera, soft golden light"></textarea>
+    <div class="row">
+      <div><label for="res">ขนาด</label><select id="res"></select></div>
+      <div><label for="seconds">ความยาว (วินาที)</label><input id="seconds" type="number" min="0.5" max="30" step="0.5" value="2"></div>
+      <div><label for="steps">steps</label><input id="steps" type="number" min="1" max="50" step="1" value="12"></div>
+    </div>
+    <div class="muted" id="res-note" style="margin-top:6px"></div>
+    <label for="seed">seed (เว้นว่าง = สุ่ม แล้วบันทึกไว้ในงาน)</label>
+    <input id="seed" type="number" min="0" step="1" placeholder="สุ่ม">
+    <label>รูปเริ่มต้น / รูปจบ (ไม่บังคับ = รูป→วิดีโอ)</label>
+    <div class="frames">
+      <div class="frame">รูปแรก<br><input type="file" id="first" accept="image/png,image/jpeg,image/webp"><img id="first-img" class="hidden" alt=""></div>
+      <div class="frame">รูปสุดท้าย<br><input type="file" id="last" accept="image/png,image/jpeg,image/webp"><img id="last-img" class="hidden" alt=""></div>
+    </div>
+    <div class="actions"><button id="go">สร้างวิดีโอ</button><button id="cancel" class="ghost hidden">ยกเลิกงานนี้</button></div>
+  </div>
+  <div class="card hidden" id="status-card">
+    <h2 id="status-title">กำลังทำงาน</h2>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="status-text" class="muted"></div>
+  </div>
+</section>
+<section>
+  <div class="card hidden" id="result-card">
+    <h2 id="result-title">ผลลัพธ์</h2>
+    <video id="video" controls playsinline></video>
+    <div class="kv" id="result-kv"></div>
+    <div class="kv"><a id="dl-video" href="#" download>ดาวน์โหลด mp4</a><a id="dl-audio" href="#" download>เสียง (wav)</a><a id="dl-log" href="#" target="_blank">log</a></div>
+  </div>
+  <div class="card">
+    <h2>คลังวิดีโอ</h2>
+    <div class="grid" id="gallery"></div>
+    <div class="muted" id="gallery-empty">ยังไม่มีวิดีโอ</div>
+  </div>
+</section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let current = null, statusInfo = null, pollTimer = null, gate = false, frames = {first: null, last: null};
+
+function fmtEta(s) { if (s == null) return ''; const m = Math.floor(s / 60); return m ? `เหลือราว ${m} นาที ${s % 60} วินาที` : `เหลือราว ${s} วินาที`; }
+function banner(kind, text) { const d = document.createElement('div'); d.className = 'banner ' + kind; d.textContent = text; return d; }
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  return res.json();
+}
+
+async function refreshStatus() {
+  let s; try { s = await api('/api/status'); } catch (e) { return; }
+  statusInfo = s;
+  const box = $('banners'); box.replaceChildren();
+  if (!s.ready) {
+    const dl = (s.model.download || {});
+    const pct = dl.percent != null ? ` · โหลดแล้ว ${dl.done_gib} จาก ${dl.total_gib} GiB (${dl.percent}%)` : '';
+    box.append(banner('warn', 'โมเดล MiniMax H3 ยังโหลดไม่เสร็จ จึงยังสร้างวิดีโอไม่ได้' + pct));
+  }
+  if (s.memory.models.length) {
+    const names = s.memory.models.map(m => `${m.name || 'โมเดลใหญ่'} (:${m.port})`).join(', ');
+    box.append(banner(s.memory.blocked ? 'err' : 'warn', s.memory.blocked
+      ? `ต้องปิดเซิร์ฟเวอร์โมเดลใหญ่ก่อน · กำลังรัน ${names} · ปิดแล้วจึงสร้างวิดีโอได้`
+      : `เซิร์ฟเวอร์โมเดลใหญ่ยังรันอยู่ (${names}) · RAM รวมกันไม่พอ อาจช้ามากหรือล้มเหลว`));
+  }
+  gate = !s.ready || s.memory.blocked;
+  $('go').disabled = gate; $('go').title = gate ? 'ยังสร้างไม่ได้: ดูแบนเนอร์ด้านบน' : '';
+  if (!$('res').options.length) {
+    for (const [name, p] of Object.entries(s.presets)) {
+      const o = document.createElement('option'); o.value = name; o.textContent = `${name} · ${p.width}×${p.height}`; $('res').append(o);
+    }
+    $('res').value = s.defaults.res; $('seconds').value = s.defaults.seconds; $('steps').value = s.defaults.steps;
+    updateResNote();
+  }
+}
+
+function updateResNote() {
+  const p = statusInfo && statusInfo.presets[$('res').value];
+  $('res-note').textContent = p && p.measured ? 'วัดบนเครื่องนี้: ' + p.measured.map(m => `คลิป ${m.seconds} วินาที ใช้ ${m.minutes} นาที (RAM สูงสุด ${m.peak_gib} GiB)`).join(' · ') : p && p.author_minutes_5s ? `ตัวเลขของผู้เขียนแพ็กเกจ (คลิป 5 วินาที, 12 steps): ราว ${p.author_minutes_5s} นาที · ยังไม่ได้วัดบนเครื่องนี้` : 'ยังไม่มีตัวเลขเวลาสำหรับขนาดนี้';
+}
+
+function readFile(input, key, img) {
+  const f = input.files[0];
+  if (!f) { frames[key] = null; img.classList.add('hidden'); return; }
+  const r = new FileReader();
+  r.onload = () => { frames[key] = r.result; img.src = r.result; img.classList.remove('hidden'); };
+  r.readAsDataURL(f);
+}
+
+async function submit() {
+  const prompt = $('prompt').value.trim();
+  if (!prompt) { alert('ใส่คำบรรยายภาพก่อน'); return; }
+  $('go').disabled = true;
+  const body = {prompt, res: $('res').value, seconds: Number($('seconds').value), steps: Number($('steps').value)};
+  if ($('seed').value !== '') body.seed = Number($('seed').value);
+  if (frames.first) body.first_frame = frames.first;
+  if (frames.last) body.last_frame = frames.last;
+  const resp = await api('/api/jobs', body);
+  $('go').disabled = gate;
+  if (!resp.ok) { alert(resp.error + (resp.hint ? '\n\n' + resp.hint : '')); return; }
+  current = resp.job.id; poll();
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  if (!current) return;
+  const {job} = await api('/api/jobs/' + current);
+  const card = $('status-card');
+  if (job.status === 'queued' || job.status === 'running') {
+    card.classList.remove('hidden'); $('cancel').classList.remove('hidden');
+    $('status-title').textContent = job.status === 'queued' ? 'อยู่ในคิว' : 'กำลังสร้างวิดีโอ';
+    $('bar').style.width = (job.percent || 0) + '%';
+    $('status-text').textContent = [job.message, job.step ? `step ${job.step}/${job.steps}` : '', fmtEta(job.eta_s)].filter(Boolean).join(' · ');
+    pollTimer = setTimeout(poll, 2000); return;
+  }
+  $('cancel').classList.add('hidden');
+  if (job.status === 'done') { card.classList.add('hidden'); showResult(job); loadGallery(); }
+  else { card.classList.remove('hidden'); $('bar').style.width = '0'; $('status-title').textContent = job.status === 'cancelled' ? 'ยกเลิกแล้ว' : 'ไม่สำเร็จ'; $('status-text').textContent = job.error || job.message || ''; }
+}
+
+function showResult(job) {
+  $('result-card').classList.remove('hidden');
+  const base = '/files/' + job.id + '/';
+  const files = job.files || {};
+  if (files.video) { $('video').src = base + 'video.mp4'; $('dl-video').href = base + 'video.mp4'; $('dl-video').classList.remove('hidden'); } else { $('video').removeAttribute('src'); $('dl-video').classList.add('hidden'); }
+  $('dl-audio').href = base + 'audio.wav'; $('dl-audio').classList.toggle('hidden', !files.audio);
+  $('dl-log').href = base + 'run.log';
+  const p = job.params, kv = $('result-kv'); kv.replaceChildren();
+  const bits = [job.mode === 'i2v' ? 'รูป→วิดีโอ' : 'ข้อความ→วิดีโอ', p.res || `${p.width}×${p.height}`, p.seconds + ' วินาที', p.steps + ' steps', 'seed ' + p.seed,
+    job.frames ? job.frames + ' เฟรม' : '', job.denoise_minutes ? `denoise ${job.denoise_minutes} นาที` : '', job.footprint_peak_gib ? `หน่วยความจำสูงสุด ${job.footprint_peak_gib} GiB` : ''].filter(Boolean);
+  for (const b of bits) { const s = document.createElement('span'); s.textContent = b; kv.append(s); }
+  $('result-title').textContent = p.prompt;
+  for (const w of job.warnings || []) $('result-kv').append(Object.assign(document.createElement('span'), {textContent: '⚠ ' + w}));
+}
+
+async function loadGallery() {
+  const {items} = await api('/api/gallery');
+  const box = $('gallery'); box.replaceChildren();
+  $('gallery-empty').classList.toggle('hidden', items.length > 0);
+  for (const j of items) {
+    const d = document.createElement('div'); d.className = 'thumb';
+    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = ''; if ((j.files || {}).strip) img.src = `/files/${j.id}/strip.png`;
+    const t = document.createElement('div'); t.textContent = j.params.prompt;
+    d.append(img, t); d.onclick = () => { showResult(j); window.scrollTo({top: 0, behavior: 'smooth'}); };
+    box.append(d);
+  }
+}
+
+$('go').onclick = submit;
+$('cancel').onclick = async () => { if (current) { await api(`/api/jobs/${current}/cancel`, {}); poll(); } };
+$('res').onchange = updateResNote;
+$('first').onchange = () => readFile($('first'), 'first', $('first-img'));
+$('last').onchange = () => readFile($('last'), 'last', $('last-img'));
+refreshStatus(); loadGallery(); setInterval(refreshStatus, 5000);
+</script>
+</body>
+</html>
