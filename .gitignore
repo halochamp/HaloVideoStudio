@@ -3,17 +3,12 @@ uploads/
 mmh3turbo_env/
 mmh3turbo_src/
 ltx-2-mlx/
-watchdog/*.part
-watchdog/*.log
-watchdog/*.out
-watchdog/progress*.csv
 server.log
 __pycache__/
 tests/work/
-watchdog/DONE*
-watchdog/FAILED*
-watchdog/*.pid
-watchdog/status*.json
-watchdog/chain_*
 .DS_Store
 out_smoke/
+
+# the Models window: progress, logs, the chosen model; its own copy of uv
+model_state/
+.tools/

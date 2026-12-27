@@ -13,8 +13,8 @@ header { padding:14px 22px; background:var(--card); border-bottom:1px solid var(
 header h1 { margin:0; font-size:19px; }
 header .badge { font-weight:600; background:#eef3ff; color:var(--accent); border-radius:6px; padding:2px 8px; font-size:13px; }
 header .lic { color:var(--muted); font-size:12.5px; flex:1 1 320px; }
-main { max-width:1180px; margin:18px auto; padding:0 16px; display:grid; grid-template-columns:minmax(300px,420px) 1fr; gap:18px; }
-@media (max-width:860px) { main { grid-template-columns:1fr; } }
+main { max-width:1180px; margin:18px auto; padding:0 16px; display:grid; grid-template-columns:minmax(300px,420px) minmax(0,1fr); gap:18px; }
+@media (max-width:860px) { main { grid-template-columns:minmax(0,1fr); } }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
 .card h2 { margin:0 0 10px; font-size:15px; }
 label { display:block; font-size:13px; color:var(--muted); margin:10px 0 3px; }
@@ -109,9 +109,7 @@ async function refreshStatus() {
   statusInfo = s;
   const box = $('banners'); box.replaceChildren();
   if (!s.ready) {
-    const dl = (s.model.download || {});
-    const pct = dl.percent != null ? ` · โหลดแล้ว ${dl.done_gib} จาก ${dl.total_gib} GiB (${dl.percent}%)` : '';
-    box.append(banner('warn', 'โมเดล MiniMax H3 ยังโหลดไม่เสร็จ จึงยังสร้างวิดีโอไม่ได้' + pct));
+    box.append(banner('warn', 'ยังไม่มีโมเดล MiniMax-H3 ในเครื่อง จึงยังสร้างวิดีโอไม่ได้ · กดปุ่ม โมเดล ด้านบนเพื่อดาวน์โหลด'));
   }
   if (s.memory.models.length) {
     const names = s.memory.models.map(m => `${m.name || 'โมเดลใหญ่'} (:${m.port})`).join(', ');
@@ -207,7 +205,8 @@ $('cancel').onclick = async () => { if (current) { await api(`/api/jobs/${curren
 $('res').onchange = updateResNote;
 $('first').onchange = () => readFile($('first'), 'first', $('first-img'));
 $('last').onchange = () => readFile($('last'), 'last', $('last-img'));
-refreshStatus(); loadGallery(); setInterval(refreshStatus, 5000);
+refreshStatus(); loadGallery(); setInterval(refreshStatus, 5000); addEventListener('halo-models', refreshStatus);
 </script>
+<script src="/models.js"></script>
 </body>
 </html>

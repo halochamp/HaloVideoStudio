@@ -1,6 +1,6 @@
 # Third-party software and model licences
 
-HaloVideoStudio's own code is MIT (see `LICENSE`). It contains **no model weights**; `install.sh --models` downloads them from Hugging Face on your request.
+HaloVideoStudio's own code is MIT (see `LICENSE`). It contains **no model weights**; it downloads them from Hugging Face when you press Download (or run `models download`).
 **You are responsible for following each licence below.**
 
 | Component | Used for | Licence |

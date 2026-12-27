@@ -10,6 +10,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import shlex
 import socket
 import subprocess
 import sys
@@ -268,38 +269,30 @@ class ReadinessAndMemoryTests(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp(dir=T))
         self.big = self.dir / "big.bin"
         self.manifest = self.dir / "manifest.txt"
-        self.done = self.dir / "DONE"
-        self.dl = self.dir / "status.json"
-        self.manifest.write_text(f"repo/x|big.bin|10|-|{self.big}\n")
-        self.dl.write_text(json.dumps({"state": "downloading", "file": "repo/x/big.bin", "done_bytes": 2 * 2**30, "total_bytes": 4 * 2**30}))
-        for name, value in (("SKIP_READY", False), ("MANIFEST", self.manifest), ("DONE_MARK", self.done), ("DL_STATUS", self.dl)):
-            patcher = mock.patch.object(server, name, value)
+        self.manifest.write_text(f"repo/x@abc|big.bin|10|-|{self.big}\n")
+        for patcher in (mock.patch.object(server, "SKIP_READY", False),
+                        mock.patch.dict(server.model_manager.model_list.PARTS["minimax-h3"], {"manifest": str(self.manifest)})):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def test_not_ready_until_done_marker_and_exact_sizes_and_says_how_far(self) -> None:
+    def test_not_ready_says_how_to_get_the_model(self) -> None:
         code, resp = submit()
         self.assertEqual(code, 503)
-        self.assertIn("2.0 of 4.0 GiB", resp["error"])
-        self.assertIn("DONE_h3", resp["hint"])
+        self.assertIn("models download minimax-h3", resp["hint"])
         self.big.write_bytes(b"x" * 10)
-        self.assertFalse(server.model_state()["ready"], "files in place but the watchdog has not finished")
-        self.done.write_text("done")
         self.assertTrue(server.model_state()["ready"])
 
     def test_a_part_file_or_a_wrong_size_never_counts(self) -> None:
-        self.done.write_text("done")
         (self.dir / "big.bin.part").write_bytes(b"x" * 10)
         self.assertFalse(server.model_state()["ready"])
         self.big.write_bytes(b"x" * 9)
         self.assertEqual(server.model_state()["missing"], ["big.bin"])
-        self.big.write_bytes(b"x" * 10)
-        self.assertTrue(server.model_state()["ready"])
+        self.assertEqual(api("/api/status")[1]["model"]["reason"], "model_not_installed")
 
-    def test_status_reports_download_progress_for_the_page(self) -> None:
-        state = api("/api/status")[1]
-        self.assertFalse(state["ready"])
-        self.assertEqual(state["model"]["download"]["percent"], 50.0)
+    def test_the_page_sees_the_model_and_other_sites_are_refused(self) -> None:
+        self.assertEqual([m["id"] for m in api("/api/models")[1]["models"]], ["minimax-h3"])
+        self.assertEqual(api("/api/models", {"action": "delete", "id": "nothing"})[0], 409)
+        self.assertFalse(server.model_manager.own_page({"Host": "127.0.0.1:8096", "Origin": "https://example.org"}))
 
 
 class _ModelHandler(server.BaseHTTPRequestHandler):
@@ -511,6 +504,18 @@ class PageTests(unittest.TestCase):
         self.assertIn("EU, UK", html)
         status, body = api("/")
         self.assertEqual(status, 200)
+
+
+class StartupTests(unittest.TestCase):
+    def test_the_server_binds_without_a_host_name_lookup(self) -> None:
+        # socket.getfqdn() (called by HTTPServer.server_bind) stalled 35 s on a Mac with a slow resolver: the studio must not ask
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("host-name lookup")):
+            srv = server.LocalServer(("127.0.0.1", 0), server.Handler)
+            try:
+                self.assertEqual(srv.server_name, "127.0.0.1")
+                self.assertGreater(srv.server_port, 0)
+            finally:
+                srv.server_close()
 
 
 if __name__ == "__main__":

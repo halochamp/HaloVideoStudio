@@ -39,11 +39,12 @@ USAGE = """Usage (python3 videostudio.py):
   i2v  "prompt" --first-frame a.png [--last-frame b.png] [same options]     image-to-video (frame 0 / last frame anchored)
   wait <id> [--timeout S] [--out FILE.mp4]     blocks at most 100 s per call; repeat until status is done / error / cancelled
   job <id> | jobs | gallery [--limit N] | cancel <id> | status | presets | stop
+  models [list]                                the model with size, state and progress; `models download|cancel|delete minimax-h3` (delete = to the Trash)
 Sizes: --res 256p 352p 480p 576p 704p 720p 768p 1080p square portrait vertical (or --width/--height, multiples of 32).
 Provisional timing (the package author's Mac, 12 steps, 5 s clip): 352p ~3 min, 480p ~6, 704p ~21, 768p ~32 -- not measured here yet."""
 
 HINTS = [
-    ("not ready", "The MiniMax-H3 weights are still downloading. `status` shows the progress (done_gib / total_gib); try again when ready is true."),
+    ("not ready", "`models` shows whether the model is here and how far a download is. Ask the user before `models download minimax-h3`: 52 GB, and its licence excludes the EU, the UK, South Korea and the USA."),
     ("large local model server", "A large local model server is running and MiniMax-H3 needs 22-31 GiB: close it first (video generation works once it is closed), then run the command again."),
     ("multiples of 32", "Use a preset (`presets`) or a width and height that are both multiples of 32 (1280x720 is invalid; 720p = 1280x704)."),
     ("prompt is required", "Describe subject, action, camera and light in one or two sentences. English only: MiniMax-H3 does not follow Thai prompts (the server refuses mostly-Thai ones)."),
@@ -186,7 +187,7 @@ def cmd_status(_args) -> dict:
     resp = check(call("/api/status"))
     model = resp["model"]
     out = {"status": "ok", "ready": resp["ready"], "busy": resp["busy"], "running_job": resp["running_job"], "queued": resp["queued"],
-           "model": {k: model.get(k) for k in ("reason", "download", "missing") if model.get(k)}, "defaults": resp["defaults"],
+           "model": {k: model.get(k) for k in ("reason", "missing") if model.get(k)}, "defaults": resp["defaults"],
            "memory": resp["memory"], "license": resp["license"]}
     if resp["memory"]["warning"]:
         out["warning"] = resp["memory"]["warning"]
@@ -220,11 +221,17 @@ def main() -> None:
         sub.add_parser(name, add_help=False).add_argument("id")
     for name in ("jobs", "status", "presets", "stop"):
         sub.add_parser(name, add_help=False)
+    mod = sub.add_parser("models", add_help=False)
+    mod.add_argument("action", nargs="?", default="list", choices=("list", "download", "cancel", "delete", "use"))
+    mod.add_argument("id", nargs="?")
     gal = sub.add_parser("gallery", add_help=False)
     gal.add_argument("--limit", type=int, default=20)
     args = parser.parse_args()
 
-    if args.cmd in ("gen", "i2v"):
+    if args.cmd == "models":
+        ensure_server()
+        result = {"status": "ok", **check(call("/api/models") if args.action == "list" else call("/api/models", {"action": args.action, "id": args.id or ""}))}
+    elif args.cmd in ("gen", "i2v"):
         if args.cmd == "i2v" and not (args.first_frame or args.last_frame):
             fail("i2v needs --first-frame and/or --last-frame")
         if args.cmd == "gen" and (args.first_frame or args.last_frame):

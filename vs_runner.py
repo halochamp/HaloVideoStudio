@@ -8,7 +8,7 @@ GiB the DiT and the VAE decoder took goes back to the Mac when the job's process
         [--first-frame a.png] [--last-frame b.png] [--width W --height H]
 
 The arguments are mmh3turbo's own.  The shim only (1) forbids the network (the weights are placed by
-watchdog/dl_watchdog_h3.sh; stock code would try to download a GGUF under a name that no longer exists upstream),
+model_manager.py; stock code would try to download a GGUF under a name that no longer exists upstream),
 (2) makes ``Denoiser.run`` print ``step i/N`` (stock ``generate`` passes progress=False), and (3) prints a
 ``[videostudio] footprint_peak_gib=`` line when it exits (phys_footprint, what Activity Monitor calls memory;
 ru_maxrss misses an MLX job's GPU buffers).  Everything else mmh3turbo prints is parsed by server.py.

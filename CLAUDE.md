@@ -1,7 +1,7 @@
 # HaloVideoStudio — notes for coding agents
 
 A local video studio: **MiniMax-H3** (text/image to video **with stereo audio**) through the `mmh3turbo` MLX port. Web UI at
-<http://127.0.0.1:8096> and a command-line channel (`videostudio.py`) for ordering clips by query. Install: `./install.sh` (add `--models` for the ~47 GB weights).
+<http://127.0.0.1:8096> and a command-line channel (`videostudio.py`) for ordering clips by query. Install: `./install.sh`; the model (52 GB) comes and goes with the page's Models window or `videostudio.py models [list|download|cancel|delete] minimax-h3` (ask the user first: size and licence).
 Measurements and gotchas: [`docs/NOTES.md`](docs/NOTES.md). **Licence warning:** MiniMax-H3 excludes the EU, the UK, South Korea and the USA (`NOTICE`).
 
 ## Order videos
@@ -24,7 +24,8 @@ python3 videostudio.py job <id> | jobs | gallery [--limit N] | cancel <id> | pre
 
 - `server.py` HTTP API + job queue (standard library only, imports no MLX) · `videostudio.py` CLI · `index.html` page · `start.sh` launcher
 - `vs_runner.py` runs mmh3turbo with per-step progress and a real memory reading (refuses any version other than the audited 0.1.0)
-- `watchdog/dl_watchdog_h3.sh` + `manifest_h3.txt` the resumable, sha256-verified weights downloader (`./install.sh --models` calls it); readiness = `watchdog/DONE_h3` plus exact manifest sizes
+- `model_manager.py` downloads and deletes the model (page, CLI and install.sh all use it; the same file, `models.js`, `idle_exit.py` and `tests/test_model_manager.py` are in the three Halo*Studio projects: change them together) ·
+  `model_list.py` what this studio offers · `weights/manifest_h3.txt` `repo@revision|path|size|sha256|place` · readiness = every file with its exact size · state and logs in `model_state/` (git-ignored)
 - `requirements-video.lock.txt` the pinned environment (Python 3.11). Overrides: `VIDEOSTUDIO_PYTHON`, `VIDEOSTUDIO_PORT`, `VIDEOSTUDIO_OUT`, `VIDEOSTUDIO_UPLOADS`
 
 ## Tests

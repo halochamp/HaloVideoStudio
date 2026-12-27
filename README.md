@@ -14,7 +14,7 @@ A web page at `http://127.0.0.1:8096` and a command-line channel (`videostudio.p
 - 1-15 s clips with 32 kHz stereo audio, from a prompt (`gen`) or from a first and optional last frame (`i2v`).
 - Sizes `256p 352p 480p 576p 704p 720p 768p 1080p square portrait vertical` (or any width/height that is a multiple of 32).
 - Low-RAM mode on by default (the MLX buffer cache is capped: -3.6 GiB, identical output). One job at a time, every job is its own process, memory is returned when it exits.
-- Resumable, sha256-verified weight download (about 47 GB) and a server that only reports "ready" when every file is in place.
+- **Models window**: download, pause and delete the model (to the Trash) with buttons on the page; the download (about 51 GB) goes on where it stopped, every big file is checked, and the server reports "ready" only when every file is in place.
 - The CLI prints one JSON object per command; on success you get the `.mp4`, the audio, a contact sheet and the measured peak memory.
 - **Prompts must be English**: Thai prompts are ignored by the model (the server refuses mostly-Thai ones).
 
@@ -28,10 +28,12 @@ A web page at `http://127.0.0.1:8096` and a command-line channel (`videostudio.p
 ```bash
 git clone https://github.com/halochamp/HaloVideoStudio.git
 cd HaloVideoStudio
-./install.sh --models     # pinned Python 3.11 env, then the ~47 GB weights (resumable; asks first)
+./install.sh              # checks this Mac and shows the model
+./start.sh                # opens the page: press "โมเดล" (Models), then "ดาวน์โหลด" (Download)
 ```
 
-Or double-click `Setup HaloVideoStudio.command`. The weights go to `~/.cache/huggingface` and `~/.cache/mmh3turbo`, where the package looks for them.
+Or double-click `Setup HaloVideoStudio.command`, which does both. From the command line: `python3 videostudio.py models`, then `models download|cancel|delete minimax-h3`.
+The first download also makes a pinned Python 3.11 environment in `mmh3turbo_env/`. The weights go to `~/.cache/huggingface` and `~/.cache/mmh3turbo`, where the package looks for them.
 
 ## Use it
 

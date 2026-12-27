@@ -32,16 +32,17 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlparse
 
+import idle_exit
+import model_manager
+
+IDLE = idle_exit.Idle()     # ends the server after 24 hours without use
+
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("VIDEOSTUDIO_PORT", "8096"))
 OUT = Path(os.environ.get("VIDEOSTUDIO_OUT", ROOT / "outputs"))
 UPLOADS = Path(os.environ.get("VIDEOSTUDIO_UPLOADS", ROOT / "uploads"))
 STATIC = ROOT / "index.html"
-WATCHDOG = ROOT / "watchdog"
-MANIFEST = Path(os.environ.get("VIDEOSTUDIO_MANIFEST", WATCHDOG / "manifest_h3.txt"))
-DONE_MARK = Path(os.environ.get("VIDEOSTUDIO_DONE", WATCHDOG / "DONE_h3"))
-DL_STATUS = Path(os.environ.get("VIDEOSTUDIO_DL_STATUS", WATCHDOG / "status_h3.json"))
 PYTHON = Path(os.environ.get("VIDEOSTUDIO_PYTHON", ROOT / "mmh3turbo_env" / ".venv" / "bin" / "python"))
 RUNNER = shlex.split(os.environ["VIDEOSTUDIO_RUNNER"]) if os.environ.get("VIDEOSTUDIO_RUNNER") else [str(PYTHON), str(ROOT / "vs_runner.py")]
 SKIP_READY = os.environ.get("VIDEOSTUDIO_SKIP_READY") == "1"          # tests with a fake runner have no weights
@@ -128,6 +129,24 @@ def port_open(port: int) -> bool:
         return sock.connect_ex((HOST, port)) == 0
 
 
+def not_a_model_server(port: int) -> bool:
+    """True when something else holds the port: it answers HTTP 404 on both /health and /v1/models (an unrelated local web server on
+    :8080 used to block every order for good).  No answer, or any other answer, counts as a model server: one that is still loading
+    does not answer yet and already holds the memory."""
+    import urllib.error
+
+    codes = []
+    for path in ("/health", "/v1/models"):
+        try:
+            urllib.request.urlopen(f"http://{HOST}:{port}{path}", timeout=1.0).close()
+            return False
+        except urllib.error.HTTPError as exc:
+            codes.append(exc.code)
+        except (OSError, ValueError):
+            return False
+    return codes == [404, 404]
+
+
 def model_name(port: int) -> str:
     """Name of the model a local server reports on /v1/models (e.g. Example-LLM-35B or Example-LLM-27B), '' if it does not say.
     mlx_vlm lists every cached model and marks the one in memory with "loaded": true (found 2026-11-16: the first entry was a 27B that
@@ -144,48 +163,21 @@ def model_name(port: int) -> str:
 
 
 def big_models_up() -> list[dict]:
-    return [{"port": port, "name": model_name(port)} for port in BIG_PORTS if port_open(port)]
-
-
-def read_manifest() -> list[dict]:
-    rows = []
-    try:
-        for line in MANIFEST.read_text(encoding="utf-8").splitlines():
-            parts = line.split("|")
-            if len(parts) == 5:
-                rows.append({"repo": parts[0], "path": parts[1], "size": int(parts[2]), "sha256": parts[3], "dest": os.path.expanduser(parts[4])})
-    except (OSError, ValueError):
-        pass
-    return rows
-
-
-def download_state() -> dict:
-    try:
-        raw = json.loads(DL_STATUS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    done, total = int(raw.get("done_bytes") or 0), int(raw.get("total_bytes") or 0)
-    return {"state": raw.get("state"), "file": raw.get("file"), "done_gib": round(done / 2**30, 2),
-            "total_gib": round(total / 2**30, 2), "percent": round(100 * done / total, 1) if total else 0}
+    return [{"port": port, "name": model_name(port)} for port in BIG_PORTS if port_open(port) and not not_a_model_server(port)]
 
 
 def model_state() -> dict:
-    """Ready only when the watchdog finished AND every manifest file is at its place with the exact size.  The package
-    finds its blobs by size alone, so a half-downloaded `<sha>.part` must never count (it is in the same directory)."""
+    """Ready only when the Python environment is there AND every file of the model is at its place with its exact size.  The package
+    finds its files by size alone, so a half-downloaded one must never count."""
     if SKIP_READY:
         return {"ready": True, "reason": "skipped (test mode)"}
+    hint = "Open Models on the page and press Download, or run: python3 videostudio.py models download minimax-h3"
     if not PYTHON.is_file() and not os.environ.get("VIDEOSTUDIO_RUNNER"):
-        return {"ready": False, "reason": "runner_env_missing",
-                "hint": f"The mmh3turbo environment is missing: {PYTHON}. Recreate it: uv venv + uv pip install mmh3turbo==0.1.0"}
-    rows = read_manifest()
-    if not rows:
-        return {"ready": False, "reason": "manifest_missing", "hint": f"No download manifest at {MANIFEST}"}
-    missing = [r["path"] for r in rows if not Path(r["dest"]).is_file() or Path(r["dest"]).stat().st_size != r["size"]]
-    if missing or not DONE_MARK.is_file():
-        return {"ready": False, "reason": "model_downloading" if not DONE_MARK.is_file() else "files_missing",
-                "missing": missing, "download": download_state(),
-                "hint": "The MiniMax-H3 weights are still downloading (watchdog/status_h3.json); a job can start when "
-                        "watchdog/DONE_h3 exists and every file in manifest_h3.txt is in place."}
+        return {"ready": False, "reason": "runner_env_missing", "hint": f"The Python environment of MiniMax-H3 is not made yet ({PYTHON}). {hint}"}
+    missing = [r["path"] for r in model_manager.rows(model_manager.model_list.PARTS["minimax-h3"])
+               if not r["dest"].is_file() or r["dest"].stat().st_size != r["size"]]
+    if missing:
+        return {"ready": False, "reason": "model_not_installed", "missing": missing, "hint": f"MiniMax-H3 is not downloaded, or not completely. {hint}"}
     return {"ready": True, "reason": "ok"}
 
 
@@ -320,9 +312,7 @@ def create_job(params: dict) -> dict:
         raise BadRequest("A large local model server is running: close it first", warning, status=409)
     ready = model_state()
     if not ready["ready"]:
-        dl = ready.get("download") or {}
-        extra = f" ({dl.get('done_gib')} of {dl.get('total_gib')} GiB downloaded)" if dl else ""
-        raise BadRequest("The MiniMax-H3 model is not ready" + extra, ready.get("hint", ""), status=503)
+        raise BadRequest("The MiniMax-H3 model is not ready", ready.get("hint", ""), status=503)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     job_id = f"v-{stamp}-{random.randrange(16**4):04x}"
     if thai_share(params["prompt"]) > 0:
@@ -608,6 +598,7 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         try:
             if path in ("/", "/index.html"):
+                IDLE.used()
                 raw = STATIC.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -616,6 +607,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(raw)
             elif path == "/api/status":
                 self.send_json(status())
+            elif path == "/models.js":
+                raw = (ROOT / "models.js").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            elif path == "/api/models":
+                self.send_json(model_manager.overview())
             elif path == "/api/jobs":
                 with LOCK:
                     jobs = sorted(JOBS.values(), key=lambda j: j["created"], reverse=True)[:60]
@@ -642,6 +642,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, 500)
 
     def do_POST(self) -> None:
+        IDLE.used()
         path = unquote(urlparse(self.path).path)
         try:
             if path == "/api/jobs":
@@ -649,6 +650,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": True, "job": public_job(job), "warnings": job["warnings"]})
             elif re.fullmatch(r"/api/jobs/[^/]+/cancel", path):
                 self.send_json({"ok": True, "job": public_job(cancel_job(path.split("/")[3]))})
+            elif path == "/api/models":
+                body = self.read_body()
+                if not model_manager.own_page(self.headers):
+                    raise BadRequest("Refused: this order came from another page", status=403)
+                with LOCK:
+                    busy = any(j["status"] in ("queued", "running") for j in JOBS.values())
+                answer = model_manager.request(body, busy=busy)
+                self.send_json(answer, 200 if answer["ok"] else 409)
             elif path == "/api/quit":
                 with LOCK:
                     busy = any(j["status"] == "running" for j in JOBS.values())
@@ -664,13 +673,26 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, 500)
 
 
+class LocalServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer without the host-name lookup: its server_bind() calls socket.getfqdn(), a network (DNS) lookup that can take
+    half a minute with a slow resolver; the studio talks to 127.0.0.1 and needs no name."""
+
+    def server_bind(self) -> None:
+        import socketserver
+
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     load_saved_jobs()
     purge_uploads()
     threading.Thread(target=worker, daemon=True, name="video-worker").start()
-    print(f"VideoStudio at http://{HOST}:{PORT}  (outputs: {OUT})", flush=True)
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    print(f"HaloVideoStudio at http://{HOST}:{PORT}  (outputs: {OUT})", flush=True)
+    server = LocalServer((HOST, PORT), Handler)
+    IDLE.watch(server, lambda: any(j["status"] in ("queued", "running") for j in list(JOBS.values())))
+    server.serve_forever()
 
 
 if __name__ == "__main__":

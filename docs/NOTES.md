@@ -24,10 +24,10 @@
 ## Gotchas found
 
 - **Stock `uvx mmh3turbo` would fail:** it downloads the GGUF as `MiniMax-H3-Qwen3VL-32B-TextEncoder-Q2_K.gguf`, renamed upstream. The package
-  looks files up by **size** in the blob folders, so the watchdog places them by hand. `preflight()` calls `text_gguf()` even with the
+  looks files up by **size** in the blob folders, so `model_manager.py` places them itself. `preflight()` calls `text_gguf()` even with the
   bundles present, which is why the 7.9 GiB GGUF is needed at all.
 - **A `.part` file in a blob folder looks like the real file** to that size matching (video VAE 4-6 GB, GGUF > 5 GB). `server.model_state()` therefore
-  trusts only `DONE_h3` + exact manifest sizes, never the package's finder.
+  trusts only the exact sizes in the manifest, never the package's finder.
 - `generate.main` passes `progress=False` to `Denoiser.run`; `vs_runner.py` wraps it to `True` so `step i/N sigma s Xs` lines exist (ETA).
 - `uv pip install` opens ~48 connections and starves a download on a slow link (~0.4 MB/s here): use `UV_CONCURRENT_DOWNLOADS=1`.
   3 parallel download connections measured slower (390 KB/s) than 1 (537 KB/s).
