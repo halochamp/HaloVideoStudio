@@ -1,0 +1,1 @@
+realrebelai/MiniMax-H3_GGUFs@daf03b4ca652cce16dfd4fcf91e79c52ffa5c1e7|qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf|14576977888|1bf75e038c5895b97b6ea16cc1e3d32076254b06ec3df10657650d86dc82279e|~/.cache/mmh3turbo/h3-text-encoder-q4/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf

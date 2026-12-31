@@ -44,10 +44,10 @@ Sizes: --res 256p 352p 480p 576p 704p 720p 768p 1080p square portrait vertical (
 Provisional timing (the package author's Mac, 12 steps, 5 s clip): 352p ~3 min, 480p ~6, 704p ~21, 768p ~32 -- not measured here yet."""
 
 HINTS = [
-    ("not ready", "`models` shows whether the model is here and how far a download is. Ask the user before `models download minimax-h3`: 52 GB, and its licence excludes the EU, the UK, South Korea and the USA."),
-    ("large local model server", "A large local model server is running and MiniMax-H3 needs 22-31 GiB: close it first (video generation works once it is closed), then run the command again."),
+    ("not ready", "`models` shows whether the model is here and how far a download is. Ask the user before `models download minimax-h3`: about 43 GB to download, and its licence excludes the EU, the UK, South Korea and the USA."),
+    ("large local model server", "A large local model server is running and this studio was told (VIDEOSTUDIO_BIG_PORTS) not to run beside it: close it first (video generation works once it is closed), then run the command again."),
     ("multiples of 32", "Use a preset (`presets`) or a width and height that are both multiples of 32 (1280x720 is invalid; 720p = 1280x704)."),
-    ("prompt is required", "Describe subject, action, camera and light in one or two sentences. English only: MiniMax-H3 does not follow Thai prompts (the server refuses mostly-Thai ones)."),
+    ("prompt is required", "Describe subject, action, camera and light in one or two sentences. The scene in English (a Thai scene is refused); spoken words may be Thai: (S1) says: <d>[Thai] สวัสดีครับ</d>."),
     ("Unknown job", "List ids with `jobs` or `gallery`."),
     ("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้", "The server did not answer; see server.log in the program folder."),
 ]

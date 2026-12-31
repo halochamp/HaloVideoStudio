@@ -2,7 +2,7 @@
 """VideoStudio: a local web UI + job queue for MiniMax-H3 video generation (mmh3turbo on Apple MLX).
 
 Standard library only, binds to 127.0.0.1.  One subprocess per job (vs_runner.py in mmh3turbo_env): the DiT and the
-VAE decoder take 22-31 GiB while it runs and the memory returns when the process exits.  No MLX in this process.
+VAE decoder take 6.5-14.5 GiB while it runs (22-31 without low-RAM mode) and the memory returns when the process exits.  No MLX in this process.
 
     python3 server.py            # http://127.0.0.1:8096
 
@@ -60,15 +60,14 @@ PRESETS = {
 # The package author's own measurements (M5 Pro 51 GB, 12 steps, 5 s clip, minutes) -- NOT measured on this Mac yet.
 AUTHOR_MINUTES_5S = {"352p": 3.3, "480p": 6.0, "704p": 21.0, "768p": 32.0}
 AUTHOR_PEAK_GIB = {"352p": 22, "768p": 31}
-# Measured on this Mac (M5, 48 GB, other big models closed, low-RAM cap on, 12 steps), 2026-11-15; footprint_peak_gib is phys_footprint of the job.
-MEASURED = {"256p": [{"seconds": 2.0, "minutes": 0.8, "peak_gib": 21.8}],
-            "352p": [{"seconds": 5.0, "minutes": 3.2, "peak_gib": 23.16}, {"seconds": 15.0, "minutes": 13.4, "peak_gib": 27.98}]}
+# Measured on this Mac (M5, 48 GB, low-RAM mode, 12 steps); footprint_peak_gib is phys_footprint of the job.
+MEASURED = {"352p": [{"seconds": 5.0, "minutes": 3.5, "peak_gib": 6.5}]}
 DEFAULTS_FILE = ROOT / "defaults.json"
 # memory_guard (only matters when VIDEOSTUDIO_BIG_PORTS names a port that is open): "refuse" (default: ask to close that server first, work starts once it is closed)
 # or "warn" (run anyway and only warn)
 DEFAULTS = {"res": "352p", "seconds": 5.0, "steps": 12, "memory_guard": "refuse", "low_ram": True}
-# Low-RAM mode (the user asked for it 2026-11-15): vs_runner caps the MLX buffer cache at this many MiB.  Measured on the real
-# model (352p, 2 s, 12 steps, seed 1): no cap 25.54 GiB peak, 512 MiB 22.32, 128 MiB 21.94; same s/step, byte-identical output.
+# Low-RAM mode (the user asked for it 2026-11-15): vs_runner reads the weights from the SSD piece by piece (h3_stream.py: 23.1 -> 6.5 GiB
+# at 352p, byte-identical output) and caps the MLX buffer cache at this many MiB.
 # "low_ram": false in defaults.json turns it off.
 LOW_RAM_CACHE_MIB = 128
 if DEFAULTS_FILE.is_file():
@@ -87,8 +86,14 @@ THAI_RE = re.compile(r"[\u0E00-\u0E7F]")
 THAI_REFUSE_SHARE = 0.3
 
 
+# What a person in the clip says stands in <d>[Thai] ...</d> in its own language: H3 speaks Thai (docs/NOTES.md).
+SPOKEN_RE = re.compile(r"<d>.*?</d>", re.S)
+SPEECH_HINT = 'Only spoken words may be Thai, in this form: The man (S1) says: <d>[Thai] สวัสดีครับ</d>'
+
+
 def thai_share(text: str) -> float:
-    """Share of the letters that are Thai (0 for no letters)."""
+    """Share of the letters that are Thai (0 for no letters), spoken lines left out."""
+    text = SPOKEN_RE.sub(" ", text)
     letters = [c for c in text if c.isalpha() or THAI_RE.match(c)]
     return sum(1 for c in letters if THAI_RE.match(c)) / len(letters) if letters else 0.0
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
@@ -174,8 +179,10 @@ def model_state() -> dict:
     hint = "Open Models on the page and press Download, or run: python3 videostudio.py models download minimax-h3"
     if not PYTHON.is_file() and not os.environ.get("VIDEOSTUDIO_RUNNER"):
         return {"ready": False, "reason": "runner_env_missing", "hint": f"The Python environment of MiniMax-H3 is not made yet ({PYTHON}). {hint}"}
-    missing = [r["path"] for r in model_manager.rows(model_manager.model_list.PARTS["minimax-h3"])
-               if not r["dest"].is_file() or r["dest"].stat().st_size != r["size"]]
+    parts = model_manager.model_list.PARTS
+    missing = [r["path"] for r in model_manager.rows(parts["minimax-h3"]) if not r["dest"].is_file() or r["dest"].stat().st_size != r["size"]]
+    if not model_manager.ready(parts["h3-reader"]):
+        missing.append("the prompt reader (made on this Mac after the download)")
     if missing:
         return {"ready": False, "reason": "model_not_installed", "missing": missing, "hint": f"MiniMax-H3 is not downloaded, or not completely. {hint}"}
     return {"ready": True, "reason": "ok"}
@@ -185,8 +192,8 @@ def memory_message(models: list[dict]) -> str:
     if not models:
         return ""
     names = ", ".join(f"{m['name'] or 'a model'} (:{m['port']})" for m in models)
-    return (f"Close the large local model server first: {names} is running. MiniMax-H3 needs about 22-31 GiB of memory (the package "
-            "author's figures) and a big model holds 15-39 GB: together they do not fit in 48 GB. Close it "
+    return (f"Close the large local model server first: {names} is running. MiniMax-H3 needs about 7-15 GiB of memory and "
+            "this studio was told (VIDEOSTUDIO_BIG_PORTS) not to run beside that server. Close it "
             "(then run the command again); video generation works once it is closed.")
 
 
@@ -230,13 +237,13 @@ def parse_params(body: dict) -> dict:
         raise BadRequest("The request must be a JSON object")
     prompt = str(body.get("prompt") or "").strip()
     if not prompt:
-        raise BadRequest("A prompt is required", "Describe the clip: subject, action, camera, light, in English (MiniMax-H3 does not follow Thai).")
+        raise BadRequest("A prompt is required", "Describe the clip: subject, action, camera, light, in English. " + SPEECH_HINT)
     if len(prompt) > MAX_PROMPT:
         raise BadRequest(f"The prompt is longer than {MAX_PROMPT} characters")
     if thai_share(prompt) >= THAI_REFUSE_SHARE:
-        raise BadRequest("MiniMax-H3 does not follow Thai prompts: write the prompt in English",
+        raise BadRequest("MiniMax-H3 does not follow a scene written in Thai: write the scene in English",
                          "Measured here: Thai prompts gave clips unrelated to the text, the English twin was exact. "
-                         "Translate the description to English (subject, action, camera, light) and send it again.")
+                         "Translate the description to English (subject, action, camera, light) and send it again. " + SPEECH_HINT)
     res = str(body.get("res") or "").strip().casefold() or None
     width, height = body.get("width"), body.get("height")
     if res and res not in PRESETS:
@@ -316,7 +323,7 @@ def create_job(params: dict) -> dict:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     job_id = f"v-{stamp}-{random.randrange(16**4):04x}"
     if thai_share(params["prompt"]) > 0:
-        extra = "The prompt has Thai words; MiniMax-H3 follows English, so those words may be ignored."
+        extra = "The scene has Thai words; MiniMax-H3 follows English, so those words may be ignored. " + SPEECH_HINT
         warning = f"{warning} {extra}".strip() if warning else extra
     job = {"id": job_id, "status": "queued", "stage": "queued", "message": "Waiting in the queue", "params": params,
            "created": now(), "started": None, "finished": None, "step": 0, "steps": params["steps"], "eta_s": None,
@@ -397,7 +404,7 @@ def run_job(job_id: str) -> None:
         return
     outdir = OUT / job_id
     outdir.mkdir(parents=True, exist_ok=True)
-    # a job may have waited in the queue while the user started the big model again: look again before spending 20+ GiB
+    # a job may have waited in the queue while the user started the big model again: look again before the work starts
     blocked = memory_message(big_models_up()) if DEFAULTS.get("memory_guard", "refuse") == "refuse" else ""
     if blocked:
         update(job, status="error", stage="error", message="Failed", error=blocked, finished=now())

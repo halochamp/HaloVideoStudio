@@ -38,17 +38,32 @@ def _check_version() -> None:
 
 
 def _apply_low_ram(mx) -> None:
-    """Low-RAM mode (env VIDEOSTUDIO_LOW_RAM_CACHE_MIB > 0): cap MLX's buffer cache so freed GPU buffers go back to the
-    Mac at once instead of piling up between the text encoder, the DiT and the VAE.  The DiT weights (19.5 GiB) are the
-    floor; this only trims what sits on top of them.  Stock mmh3turbo leaves the cache at MLX's default (about the
-    size of the working set)."""
+    """Low-RAM mode (env VIDEOSTUDIO_LOW_RAM_CACHE_MIB > 0): the weights are read from the SSD piece by piece
+    (h3_stream.py: 23 -> 6.5 GiB at 352p, same clip byte for byte), and MLX's buffer cache is capped so that freed GPU
+    buffers go back to the Mac at once."""
     try:
         mib = int(os.environ.get("VIDEOSTUDIO_LOW_RAM_CACHE_MIB", "0") or 0)
     except ValueError:
         mib = 0
     if mib > 0:
         mx.set_cache_limit(mib * 2 ** 20)
-        print(f"[videostudio] low_ram cache_limit_mib={mib}", flush=True)
+        import h3_stream
+        h3_stream.install()
+        print(f"[videostudio] low_ram cache_limit_mib={mib} streamed=1", flush=True)
+
+
+# H3's own tokens that stand only in its tokenizer_config.json (additional_special_tokens, ids from 151669 in this order).
+# mmh3turbo reads tokenizer.json alone, so <d>, the mark of spoken words, fell to pieces.
+H3_TOKENS = ("<d>", "</d>", "<|cutoff|>", "<|lyrics_start|>", "<|lyrics_end|>", "<|caption_start|>", "<|caption_end|>")
+
+
+def add_h3_tokens(tokenizer):
+    from tokenizers import AddedToken
+    if tokenizer.token_to_id("<d>") is None:
+        tokenizer.add_special_tokens([AddedToken(t, special=True, normalized=False) for t in H3_TOKENS])
+    if tokenizer.token_to_id("<d>") != 151669 or tokenizer.token_to_id("</d>") != 151670:
+        raise SystemExit("H3 tokenizer: <d> has another id than in MiniMax-H3's tokenizer_config.json")
+    return tokenizer
 
 
 def _start_footprint_monitor() -> list[float]:
@@ -57,14 +72,15 @@ def _start_footprint_monitor() -> list[float]:
     import time
 
     gib = 2 ** 30
-    peak = [0.0]
+    peak = [0.0, 0.0]                    # of the whole job, of this stage
     libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
     buffer = (ctypes.c_uint64 * 20)()
 
     def sample() -> None:
         while True:
             if libproc.proc_pid_rusage(os.getpid(), 0, ctypes.byref(buffer)) == 0:
-                peak[0] = max(peak[0], buffer[9] / gib)
+                now = buffer[9] / gib
+                peak[0], peak[1] = max(peak[0], now), max(peak[1], now)
             time.sleep(0.05)
 
     threading.Thread(target=sample, daemon=True).start()
@@ -86,7 +102,21 @@ def main() -> int:
         return original(self, text_emb, steps, seed, True)
 
     denoise.Denoiser.run = run
+    import text_reader
+    text_reader.install()
+    import mmh3turbo.text_encoder as text_encoder
+    load_tokenizer = text_encoder.load_tokenizer
+    text_encoder.load_tokenizer = lambda path=None: add_h3_tokens(load_tokenizer(path))
     from mmh3turbo import generate
+
+    def staged(*args, **kwargs):          # the peak of every stage: a slimmer one only moves the job's peak to the next
+        print(*args, **kwargs)
+        name = str(args[0]).split(":")[0] if args else ""
+        if name in ("text", "denoise", "decode", "audio"):
+            print(f"[videostudio] stage={name} peak_gib={peak[1]:.2f}", flush=True)
+            peak[1] = 0.0
+
+    generate.print = staged
     sys.argv = ["mmh3turbo", *sys.argv[1:]]
     generate.main()
     return 0

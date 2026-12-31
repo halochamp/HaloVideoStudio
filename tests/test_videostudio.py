@@ -194,6 +194,36 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual((status, resp["warnings"]), (200, []))
         wait_done(resp["job"]["id"])
 
+    def test_thai_speech_is_welcome_but_a_thai_scene_around_it_is_not(self) -> None:
+        said = "<d>[Thai] สวัสดีครับ วันนี้อากาศดีมาก\nไปเดินเล่นด้วยกันไหมครับ?</d>"
+        status, resp = submit(prompt=f"A man in a park (S1) says: {said}", steps=1)
+        self.assertEqual((status, resp["warnings"]), (200, []))
+        self.assertIn(said, resp["job"]["params"]["prompt"])
+        wait_done(resp["job"]["id"])
+        status, resp = submit(prompt=f"ผู้ชายยืนอยู่ในสวนสาธารณะตอนเช้า {said}")
+        self.assertEqual(status, 400)
+        self.assertIn("<d>[Thai]", resp["hint"])
+
+    def test_the_tokens_for_speech_get_the_ids_of_the_model(self) -> None:
+        import vs_runner
+
+        class Tokenizer:
+            def __init__(self, first: int) -> None:
+                self.ids, self.first = {}, first
+
+            def token_to_id(self, token: str):
+                return self.ids.get(token)
+
+            def add_special_tokens(self, tokens) -> None:
+                self.ids.update({t: self.first + i for i, t in enumerate(tokens)})
+
+        fake = mock.MagicMock(AddedToken=lambda t, **_k: t)
+        with mock.patch.dict(sys.modules, {"tokenizers": fake}):
+            ids = vs_runner.add_h3_tokens(Tokenizer(151669)).ids
+            self.assertEqual((ids["<d>"], ids["</d>"], ids["<|caption_end|>"]), (151669, 151670, 151675))
+            with self.assertRaises(SystemExit):
+                vs_runner.add_h3_tokens(Tokenizer(151000))
+
     def test_720p_hint_names_the_valid_canvas(self) -> None:
         self.assertIn("1280x704", self.assert_rejected("multiples of 32", width=1280, height=720)["hint"])
 
@@ -206,7 +236,7 @@ class ValidationTests(unittest.TestCase):
 
 
 class RunnerLowRamTests(unittest.TestCase):
-    """vs_runner needs MLX, so a stub stands in for mlx.core: only the cache-limit call is checked here."""
+    """vs_runner needs MLX, so stubs stand in for mlx.core and h3_stream: only the two calls are checked here."""
 
     @staticmethod
     def _runner():
@@ -219,14 +249,17 @@ class RunnerLowRamTests(unittest.TestCase):
     def test_cache_limit_is_set_in_bytes_only_when_the_env_asks_for_it(self) -> None:
         runner, calls = self._runner(), []
         stub = mock.Mock(set_cache_limit=calls.append)
+        streamed = mock.Mock()
         for value, expected in (("512", [512 * 2 ** 20]), ("0", []), ("", []), ("junk", []), (None, [])):
             calls.clear()
+            streamed.reset_mock()
             env = {} if value is None else {"VIDEOSTUDIO_LOW_RAM_CACHE_MIB": value}
-            with mock.patch.dict(os.environ, env, clear=False):
+            with mock.patch.dict(os.environ, env, clear=False), mock.patch.dict(sys.modules, {"h3_stream": streamed}):
                 if value is None:
                     os.environ.pop("VIDEOSTUDIO_LOW_RAM_CACHE_MIB", None)
                 runner._apply_low_ram(stub)
             self.assertEqual(calls, expected, value)
+            self.assertEqual(streamed.install.call_count, len(expected), value)     # the weights are streamed in the same mode
 
 
 class LineParserTests(unittest.TestCase):
@@ -270,8 +303,11 @@ class ReadinessAndMemoryTests(unittest.TestCase):
         self.big = self.dir / "big.bin"
         self.manifest = self.dir / "manifest.txt"
         self.manifest.write_text(f"repo/x@abc|big.bin|10|-|{self.big}\n")
+        self.reader = self.dir / "reader"
+        self.reader.touch()
         for patcher in (mock.patch.object(server, "SKIP_READY", False),
-                        mock.patch.dict(server.model_manager.model_list.PARTS["minimax-h3"], {"manifest": str(self.manifest)})):
+                        mock.patch.dict(server.model_manager.model_list.PARTS["minimax-h3"], {"manifest": str(self.manifest)}),
+                        mock.patch.dict(server.model_manager.model_list.PARTS["h3-reader"], {"check": [str(self.reader)]})):
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -281,6 +317,8 @@ class ReadinessAndMemoryTests(unittest.TestCase):
         self.assertIn("models download minimax-h3", resp["hint"])
         self.big.write_bytes(b"x" * 10)
         self.assertTrue(server.model_state()["ready"])
+        self.reader.unlink()
+        self.assertIn("prompt reader", server.model_state()["missing"][0])
 
     def test_a_part_file_or_a_wrong_size_never_counts(self) -> None:
         (self.dir / "big.bin.part").write_bytes(b"x" * 10)
