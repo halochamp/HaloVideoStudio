@@ -25,6 +25,7 @@ python3 videostudio.py job <id> | jobs | gallery [--limit N] | cancel <id> | pre
 - `server.py` HTTP API + job queue (standard library only, imports no MLX) · `videostudio.py` CLI · `index.html` page · `start.sh` launcher
 - `vs_runner.py` runs mmh3turbo with per-step progress and a real memory reading (refuses any version other than the audited 0.1.0)
 - `h3_stream.py` low-RAM reading of the weights · `text_reader.py` makes the prompt reader from the GGUF of `weights/source_h3.txt` (run by the Models window; needs the environment's python)
+- `static/` the look: `studio.css` (colours, cards, buttons) and `haloendeavor-logo.svg` are the same in the three Halo*Studio projects: change them together; `en_*.webp` is the mascot (empty page, working page). `server.py` serves only plain file names from it. Tell what the page says in Thai in `models.js` too: `THAI` translates the messages of `model_manager.py`
 - `model_manager.py` downloads and deletes the model (page, CLI and install.sh all use it; the same file, `models.js`, `idle_exit.py` and `tests/test_model_manager.py` are in the three Halo*Studio projects: change them together) ·
   `model_list.py` what this studio offers · `weights/manifest_h3.txt` `repo@revision|path|size|sha256|place` · readiness = every file with its exact size, and the prompt reader made · state and logs in `model_state/` (git-ignored)
 - `requirements-video.lock.txt` the pinned environment (Python 3.11). Overrides: `VIDEOSTUDIO_PYTHON`, `VIDEOSTUDIO_PORT`, `VIDEOSTUDIO_OUT`, `VIDEOSTUDIO_UPLOADS`

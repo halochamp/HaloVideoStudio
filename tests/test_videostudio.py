@@ -540,6 +540,9 @@ class PageTests(unittest.TestCase):
         for ident in ('id="prompt"', 'id="res"', 'id="seconds"', 'id="steps"', 'id="seed"', 'id="first"', 'id="last"', 'id="go"', 'id="cancel"', 'id="video"', 'id="gallery"'):
             self.assertIn(ident, html)
         self.assertIn("EU, UK", html)
+        for name in ("studio.css", "haloendeavor-logo.svg", "en_point.webp", "en_work.webp"):
+            self.assertIn("/static/" + name, html)
+            self.assertTrue((ROOT / "static" / name).is_file(), name)
         status, body = api("/")
         self.assertEqual(status, 200)
 

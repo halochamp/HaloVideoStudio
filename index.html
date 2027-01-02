@@ -4,208 +4,157 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HaloVideoStudio · MiniMax H3</title>
+<link rel="icon" href="/static/haloendeavor-logo.svg">
+<link rel="stylesheet" href="/static/studio.css">
 <style>
-:root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#667085; --line:#e3e7ee; --accent:#2f6df6; --accent-ink:#fff;
-        --warn-bg:#fff4e5; --warn-ink:#8a4b00; --err-bg:#fdecec; --err-ink:#9b1c1c; --ok-bg:#e8f6ee; --ok-ink:#17653a; }
-* { box-sizing: border-box; }
-body { margin:0; font:15px/1.5 -apple-system, "Helvetica Neue", "Thonburi", sans-serif; background:var(--bg); color:var(--ink); }
-header { padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
-header h1 { margin:0; font-size:19px; }
-header .badge { font-weight:600; background:#eef3ff; color:var(--accent); border-radius:6px; padding:2px 8px; font-size:13px; }
-header .lic { color:var(--muted); font-size:12.5px; flex:1 1 320px; }
-main { max-width:1180px; margin:18px auto; padding:0 16px; display:grid; grid-template-columns:minmax(300px,420px) minmax(0,1fr); gap:18px; }
-@media (max-width:860px) { main { grid-template-columns:minmax(0,1fr); } }
-.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
-.card h2 { margin:0 0 10px; font-size:15px; }
-label { display:block; font-size:13px; color:var(--muted); margin:10px 0 3px; }
-textarea, input, select { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
-textarea { min-height:104px; resize:vertical; }
-.row { display:grid; grid-template-columns:1.7fr 1fr 1fr; gap:10px; }
-.frames { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.frame { border:1px dashed var(--line); border-radius:8px; padding:8px; font-size:13px; color:var(--muted); min-height:92px; }
-.frame img { max-width:100%; max-height:90px; display:block; margin-top:6px; border-radius:6px; }
-button { font:inherit; border:0; border-radius:8px; padding:9px 14px; background:var(--accent); color:var(--accent-ink); cursor:pointer; }
-button.ghost { background:#eef1f6; color:var(--ink); }
-button:disabled { opacity:.5; cursor:not-allowed; }
-.actions { display:flex; gap:10px; margin-top:14px; }
-.banner { border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13.5px; }
-.banner.warn { background:var(--warn-bg); color:var(--warn-ink); }
-.banner.err { background:var(--err-bg); color:var(--err-ink); }
-.banner.ok { background:var(--ok-bg); color:var(--ok-ink); }
-.bar { height:10px; background:#e9edf4; border-radius:6px; overflow:hidden; margin:8px 0; }
-.bar > div { height:100%; background:var(--accent); width:0; transition:width .4s; }
-.muted { color:var(--muted); font-size:13px; }
-video { width:100%; border-radius:10px; background:#000; max-height:60vh; }
-.kv { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; color:var(--muted); margin-top:8px; }
-.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
-.thumb { border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; background:#fff; }
-.thumb img { width:100%; display:block; aspect-ratio:16/9; object-fit:cover; background:#e9edf4; }
-.thumb div { padding:6px 8px; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hidden { display:none; }
+.drop{min-height:124px;display:flex;flex-direction:column;justify-content:center;padding:12px}.drop img{max-width:100%;height:96px;object-fit:contain;border-radius:8px;margin:0 auto 6px;display:block}.drop .x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:50%;background:#fff;color:var(--muted);box-shadow:0 1px 3px rgba(30,41,59,.25);line-height:1;padding:0}
+video{width:100%;border-radius:12px;background:#0f172a;max-height:64vh;display:block;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.thumb{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;padding:0;text-align:left;min-width:0}.thumb:hover{border-color:var(--accent-line)}.thumb.cur{border-color:var(--accent);background:var(--accent-soft)}.thumb img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;object-position:left;background:#e0e7ff}.thumb b,.thumb small{display:block;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thumb b{font-weight:500;font-size:15px;padding-top:8px}.thumb small{color:var(--muted);font-size:13.5px;padding-bottom:10px}
 </style>
 </head>
 <body>
-<header>
-  <h1>HaloVideoStudio</h1><span class="badge">MiniMax H3</span>
-  <span class="lic" id="license">สร้างวิดีโอพร้อมเสียงจากข้อความหรือรูปด้วย MiniMax H3 (mmh3turbo บน MLX) · ใช้ได้ทั่วโลกยกเว้น EU, UK, เกาหลีใต้, สหรัฐฯ และห้ามใช้หรือแสดงผลลัพธ์นอกพื้นที่ที่อนุญาต</span>
-</header>
-<main>
-<section>
+<header class="top"><img src="/static/haloendeavor-logo.svg" alt=""><h1>HaloVideoStudio</h1><span class="pill">สร้างวิดีโอในเครื่อง</span><span class="pill g">สำหรับ Mac ชิป Apple</span><span class="local">ไฟล์ของคุณอยู่ในเครื่องนี้</span></header>
+<main class="cols">
+<section class="card">
   <div id="banners"></div>
-  <div class="card">
-    <h2>สั่งสร้างวิดีโอ</h2>
-    <label for="prompt">คำบรรยายภาพ (prompt) · เขียนฉากเป็นภาษาอังกฤษ ให้คนในคลิปพูดไทยได้ด้วย <code>(S1) says: &lt;d&gt;[Thai] สวัสดีครับ&lt;/d&gt;</code></label>
-    <textarea id="prompt" placeholder="A red fox runs through fresh snow at sunrise, handheld camera, soft golden light"></textarea>
-    <div class="row">
-      <div><label for="res">ขนาด</label><select id="res"></select></div>
-      <div><label for="seconds">ความยาว (วินาที)</label><input id="seconds" type="number" min="0.5" max="30" step="0.5" value="2"></div>
-      <div><label for="steps">steps</label><input id="steps" type="number" min="1" max="50" step="1" value="12"></div>
-    </div>
-    <div class="muted" id="res-note" style="margin-top:6px"></div>
-    <label for="seed">seed (เว้นว่าง = สุ่ม แล้วบันทึกไว้ในงาน)</label>
-    <input id="seed" type="number" min="0" step="1" placeholder="สุ่ม">
-    <label>รูปเริ่มต้น / รูปจบ (ไม่บังคับ = รูป→วิดีโอ)</label>
-    <div class="frames">
-      <div class="frame">รูปแรก<br><input type="file" id="first" accept="image/png,image/jpeg,image/webp"><img id="first-img" class="hidden" alt=""></div>
-      <div class="frame">รูปสุดท้าย<br><input type="file" id="last" accept="image/png,image/jpeg,image/webp"><img id="last-img" class="hidden" alt=""></div>
-    </div>
-    <div class="actions"><button id="go">สร้างวิดีโอ</button><button id="cancel" class="ghost hidden">ยกเลิกงานนี้</button></div>
+  <h2><label for="prompt">อยากเห็นอะไรในวิดีโอ</label></h2>
+  <textarea class="in" id="prompt" placeholder="A red fox runs through fresh snow at sunrise, handheld camera, soft golden light"></textarea>
+  <p class="note">เขียนฉากเป็นภาษาอังกฤษ ส่วนคำพูดเป็นภาษาไทยได้ <button class="btn small" id="speech" type="button">ใส่บทพูดไทย</button></p>
+  <h2>เริ่มและจบด้วยรูป <small>ไม่บังคับ</small></h2>
+  <div class="two">
+    <label class="drop" id="first-drop"><input type="file" id="first" accept="image/png,image/jpeg,image/webp"><img id="first-img" hidden alt=""><b>รูปแรก</b><span>ลากมาวาง หรือกดเลือก</span></label>
+    <label class="drop" id="last-drop"><input type="file" id="last" accept="image/png,image/jpeg,image/webp"><img id="last-img" hidden alt=""><b>รูปสุดท้าย</b><span>ลากมาวาง หรือกดเลือก</span></label>
   </div>
-  <div class="card hidden" id="status-card">
-    <h2 id="status-title">กำลังทำงาน</h2>
-    <div class="bar"><div id="bar"></div></div>
-    <div id="status-text" class="muted"></div>
-  </div>
+  <h2><label for="res">ขนาดภาพ</label></h2><select class="in" id="res"></select>
+  <h2><label for="seconds">ความยาว</label></h2><div class="range"><input id="seconds" type="range" min="0.5" max="30" step="0.5" value="5"><output id="seconds-now"></output></div>
+  <p class="note" id="res-note"></p>
+  <details class="more"><summary>ตั้งค่าเพิ่ม</summary>
+    <label class="lab" for="steps">จำนวนรอบ (steps) · มาก = ละเอียดขึ้นแต่ช้า</label><div class="range"><input id="steps" type="range" min="1" max="50" step="1" value="12"><output id="steps-now"></output></div>
+    <label class="lab" for="seed">เลขสุ่ม (seed)</label><input class="in" id="seed" type="number" min="0" step="1" placeholder="เว้นว่าง = สุ่มให้">
+  </details>
+  <button class="go" id="go" disabled>สร้างวิดีโอ</button>
 </section>
-<section>
-  <div class="card hidden" id="result-card">
-    <h2 id="result-title">ผลลัพธ์</h2>
+<div class="col">
+  <section class="card" id="empty"><div class="hello"><img src="/static/en_point.webp" alt=""><p><b>บอกภาพที่อยากเห็น แล้วกดสร้างวิดีโอ</b>คลิปพร้อมเสียงจะขึ้นตรงนี้</p></div></section>
+  <section class="card" id="status-card" hidden aria-live="polite"><div class="hello"><img id="status-en" src="/static/en_work.webp" alt=""><p><b id="status-title">กำลังสร้างวิดีโอ</b><span id="status-text"></span></p><div class="bar" id="bar-box"><div id="bar"></div></div><button class="btn" id="cancel">ยกเลิก</button></div></section>
+  <section class="card" id="result-card" hidden>
+    <div class="hd"><b>วิดีโอของคุณ</b><span class="pill" id="result-length"></span><div class="b"><a class="btn" id="dl-log" href="#" target="_blank">บันทึกการทำงาน</a><a class="btn" id="dl-audio" href="#" download>เสียง .wav</a><a class="btn p" id="dl-video" href="#" download>บันทึก .mp4</a></div></div>
     <video id="video" controls playsinline></video>
-    <div class="kv" id="result-kv"></div>
-    <div class="kv"><a id="dl-video" href="#" download>ดาวน์โหลด mp4</a><a id="dl-audio" href="#" download>เสียง (wav)</a><a id="dl-log" href="#" target="_blank">log</a></div>
-  </div>
-  <div class="card">
-    <h2>คลังวิดีโอ</h2>
-    <div class="grid" id="gallery"></div>
-    <div class="muted" id="gallery-empty">ยังไม่มีวิดีโอ</div>
-  </div>
-</section>
+    <div class="facts" id="result-kv"></div><p class="note" id="result-title" style="font-size:15px"></p>
+  </section>
+  <section class="card" id="library" hidden><h2>วิดีโอที่เคยสร้าง</h2><div class="grid" id="gallery"></div></section>
+</div>
 </main>
+<footer class="foot"><p id="license">โมเดล MiniMax H3 (mmh3turbo บน MLX) ใช้ได้ทั่วโลกยกเว้น EU, UK, เกาหลีใต้ และสหรัฐฯ ห้ามใช้หรือแสดงผลงานนอกพื้นที่ที่อนุญาต</p><p>โปรแกรม open source จาก <a href="https://haloendeavor.com" target="_blank" rel="noopener">haloendeavor.com</a> · โมเดลโหลดจาก Hugging Face ของผู้พัฒนา</p></footer>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-let current = null, statusInfo = null, pollTimer = null, gate = false, frames = {first: null, last: null};
-
-function fmtEta(s) { if (s == null) return ''; const m = Math.floor(s / 60); return m ? `เหลือราว ${m} นาที ${s % 60} วินาที` : `เหลือราว ${s} วินาที`; }
-function banner(kind, text) { const d = document.createElement('div'); d.className = 'banner ' + kind; d.textContent = text; return d; }
-
+let current = null, info = null, gate = true, shown = null, library = [], pollTimer = null;
+const frames = {first: null, last: null};
+function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k !== null && k !== undefined && k !== '')); return n; }
+const eta = (s) => s == null ? '' : s >= 60 ? `เหลือประมาณ ${Math.floor(s / 60)} นาที ${s % 60} วินาที` : `เหลือประมาณ ${s} วินาที`;
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   return res.json();
 }
+function say(look, text, ...more) { return el('div', {className: 'say ' + look}, el('div', {}, text), ...more); }
+function only(id) { for (const c of ['empty', 'status-card', 'result-card']) $(c).hidden = c !== id; if (id !== 'result-card') $('video').pause(); }
 
 async function refreshStatus() {
   let s; try { s = await api('/api/status'); } catch (e) { return; }
-  statusInfo = s;
-  const box = $('banners'); box.replaceChildren();
-  if (!s.ready) {
-    box.append(banner('warn', 'ยังไม่มีโมเดล MiniMax-H3 ในเครื่อง จึงยังสร้างวิดีโอไม่ได้ · กดปุ่ม โมเดล ด้านบนเพื่อดาวน์โหลด'));
-  }
+  info = s;
+  const rows = [];
+  if (!s.ready) rows.push(say('', 'ต้องโหลดโมเดล MiniMax-H3 ก่อน จึงจะสร้างวิดีโอได้', el('button', {className: 'btn p', textContent: 'โหลดโมเดล', onclick: () => document.querySelector('.hm-open')?.click()})));
   if (s.memory.models.length) {
-    const names = s.memory.models.map(m => `${m.name || 'โมเดลใหญ่'} (:${m.port})`).join(', ');
-    box.append(banner(s.memory.blocked ? 'err' : 'warn', s.memory.blocked
-      ? `ต้องปิดเซิร์ฟเวอร์โมเดลใหญ่ก่อน · กำลังรัน ${names} · ปิดแล้วจึงสร้างวิดีโอได้`
-      : `เซิร์ฟเวอร์โมเดลใหญ่ยังรันอยู่ (${names}) · RAM รวมกันไม่พอ อาจช้ามากหรือล้มเหลว`));
+    const names = s.memory.models.map((m) => `${m.name || 'โมเดลใหญ่'} (:${m.port})`).join(', ');
+    rows.push(say(s.memory.blocked ? 'err' : '', s.memory.blocked ? `ปิดเซิร์ฟเวอร์โมเดลใหญ่ก่อน จึงจะสร้างวิดีโอได้ · กำลังรัน ${names}` : `เซิร์ฟเวอร์โมเดลใหญ่ยังรันอยู่ (${names}) · RAM รวมกันอาจไม่พอ`));
   }
-  gate = !s.ready || s.memory.blocked;
-  $('go').disabled = gate; $('go').title = gate ? 'ยังสร้างไม่ได้: ดูแบนเนอร์ด้านบน' : '';
+  const key = rows.map((r) => r.textContent).join();
+  if (key !== refreshStatus.key) { refreshStatus.key = key; $('banners').replaceChildren(...rows); }
+  gate = !s.ready || s.memory.blocked; buttons();
   if (!$('res').options.length) {
-    for (const [name, p] of Object.entries(s.presets)) {
-      const o = document.createElement('option'); o.value = name; o.textContent = `${name} · ${p.width}×${p.height}`; $('res').append(o);
-    }
-    $('res').value = s.defaults.res; $('seconds').value = s.defaults.seconds; $('steps').value = s.defaults.steps;
-    updateResNote();
+    for (const [name, p] of Object.entries(s.presets)) $('res').append(el('option', {value: name}, `${{square: 'จัตุรัส', portrait: 'แนวตั้ง', vertical: 'แนวตั้งใหญ่'}[name] || name} · ${p.width}×${p.height}`));
+    $('res').value = s.defaults.res; $('seconds').value = s.defaults.seconds; $('steps').value = s.defaults.steps; notes();
   }
 }
-
-function updateResNote() {
-  const p = statusInfo && statusInfo.presets[$('res').value];
-  $('res-note').textContent = p && p.measured ? 'วัดบนเครื่องนี้: ' + p.measured.map(m => `คลิป ${m.seconds} วินาที ใช้ ${m.minutes} นาที (RAM สูงสุด ${m.peak_gib} GiB)`).join(' · ') : p && p.author_minutes_5s ? `ตัวเลขของผู้เขียนแพ็กเกจ (คลิป 5 วินาที, 12 steps): ราว ${p.author_minutes_5s} นาที · ยังไม่ได้วัดบนเครื่องนี้` : 'ยังไม่มีตัวเลขเวลาสำหรับขนาดนี้';
+function buttons() { $('go').disabled = gate || !!current; }
+function notes() {
+  const p = info && info.presets[$('res').value];
+  $('seconds-now').textContent = Number($('seconds').value) + ' วินาที'; $('steps-now').textContent = $('steps').value + ' รอบ';
+  $('res-note').textContent = !p ? '' : p.measured ? p.measured.map((m) => `คลิป ${m.seconds} วินาทีขนาดนี้ใช้เวลาประมาณ ${m.minutes} นาที · RAM สูงสุด ${m.peak_gib} GiB (วัดบน Mac RAM 48 GB)`).join(' · ') : p.author_minutes_5s ? `คลิป 5 วินาทีขนาดนี้ใช้เวลาประมาณ ${p.author_minutes_5s} นาที (ตัวเลขของผู้พัฒนา)` : 'ยังไม่มีตัวเลขเวลาของขนาดนี้';
 }
 
-function readFile(input, key, img) {
-  const f = input.files[0];
-  if (!f) { frames[key] = null; img.classList.add('hidden'); return; }
+function setFrame(key, file) {
+  const img = $(key + '-img'), box = $(key + '-drop'), name = box.querySelector('span'); box.querySelector('.x')?.remove();
+  if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) { frames[key] = null; img.hidden = true; name.textContent = file ? 'ใช้ได้เฉพาะ png, jpg, webp' : 'ลากมาวาง หรือกดเลือก'; return; }
   const r = new FileReader();
-  r.onload = () => { frames[key] = r.result; img.src = r.result; img.classList.remove('hidden'); };
-  r.readAsDataURL(f);
+  r.onload = () => { frames[key] = r.result; img.src = r.result; img.hidden = false; name.textContent = 'กดเพื่อเปลี่ยน';
+    box.querySelector('.x')?.remove(); box.append(el('button', {type: 'button', className: 'x', ariaLabel: 'เอารูปออก', textContent: '✕', onclick: (e) => { e.preventDefault(); setFrame(key, null); }})); };
+  r.readAsDataURL(file);
 }
+for (const key of ['first', 'last']) {
+  $(key).onchange = (e) => { if (e.target.files[0]) setFrame(key, e.target.files[0]); e.target.value = ''; };
+  const box = $(key + '-drop');
+  box.ondragover = (e) => { e.preventDefault(); box.classList.add('over'); }; box.ondragleave = () => box.classList.remove('over');
+  box.ondrop = (e) => { e.preventDefault(); box.classList.remove('over'); if (e.dataTransfer.files[0]) setFrame(key, e.dataTransfer.files[0]); };
+}
+for (const t of ['dragover', 'drop']) document.addEventListener(t, (e) => e.preventDefault());      // a picture dropped beside the box must not replace the page
+$('speech').onclick = () => { const t = $('prompt'), scene = t.value.trim(); t.value = (scene && !/[.!?>]$/.test(scene) ? scene + '.' : scene) + (scene ? ' ' : '') + 'The man (S1) says: <d>[Thai] สวัสดีครับ</d>'; t.focus(); const at = t.value.lastIndexOf('สวัสดีครับ'); t.setSelectionRange(at, at + 10); };
 
 async function submit() {
   const prompt = $('prompt').value.trim();
-  if (!prompt) { alert('ใส่คำบรรยายภาพก่อน'); return; }
-  $('go').disabled = true;
+  if (!prompt) { $('prompt').focus(); return problem('บอกก่อนว่าอยากเห็นอะไรในวิดีโอ'); }
   const body = {prompt, res: $('res').value, seconds: Number($('seconds').value), steps: Number($('steps').value)};
   if ($('seed').value !== '') body.seed = Number($('seed').value);
   if (frames.first) body.first_frame = frames.first;
   if (frames.last) body.last_frame = frames.last;
-  const resp = await api('/api/jobs', body);
-  $('go').disabled = gate;
-  if (!resp.ok) { alert(resp.error + (resp.hint ? '\n\n' + resp.hint : '')); return; }
-  current = resp.job.id; poll();
+  $('go').disabled = true;
+  let resp; try { resp = await api('/api/jobs', body); } catch (e) { resp = {error: 'ติดต่อโปรแกรมไม่ได้ ลองเปิดโปรแกรมใหม่'}; }
+  if (!resp.ok) { buttons(); return problem([resp.error, resp.hint].filter(Boolean).join(' · ')); }
+  problem(''); current = resp.job.id; buttons(); poll();
 }
+function problem(text) { document.querySelector('#problem')?.remove(); if (text) { const d = say('err', text); d.id = 'problem'; d.style.margin = '14px 0 0'; d.setAttribute('role', 'alert'); $('go').before(d); } }
 
 async function poll() {
   clearTimeout(pollTimer);
   if (!current) return;
-  const {job} = await api('/api/jobs/' + current);
-  const card = $('status-card');
-  if (job.status === 'queued' || job.status === 'running') {
-    card.classList.remove('hidden'); $('cancel').classList.remove('hidden');
-    $('status-title').textContent = job.status === 'queued' ? 'อยู่ในคิว' : 'กำลังสร้างวิดีโอ';
-    $('bar').style.width = (job.percent || 0) + '%';
-    $('status-text').textContent = [job.message, job.step ? `step ${job.step}/${job.steps}` : '', fmtEta(job.eta_s)].filter(Boolean).join(' · ');
+  let job; try { job = (await api('/api/jobs/' + current)).job; } catch (e) { pollTimer = setTimeout(poll, 4000); return; }
+  if (!job) { current = null; buttons(); only('empty'); return; }
+  const live = job.status === 'queued' || job.status === 'running';
+  if (job.status === 'done') { current = null; buttons(); await loadGallery(); showResult(job); return; }
+  only('status-card'); $('status-en').hidden = $('bar-box').hidden = $('cancel').hidden = !live;
+  if (live) {
+    $('status-title').textContent = job.status === 'queued' ? 'อยู่ในคิว' : `กำลังสร้างวิดีโอ ${Math.floor(job.percent || 0)}%`; $('bar').style.width = (job.percent || 0) + '%';
+    $('status-text').textContent = [job.message, job.step ? `รอบ ${job.step}/${job.steps}` : '', eta(job.eta_s)].filter(Boolean).join(' · ');
     pollTimer = setTimeout(poll, 2000); return;
   }
-  $('cancel').classList.add('hidden');
-  if (job.status === 'done') { card.classList.add('hidden'); showResult(job); loadGallery(); }
-  else { card.classList.remove('hidden'); $('bar').style.width = '0'; $('status-title').textContent = job.status === 'cancelled' ? 'ยกเลิกแล้ว' : 'ไม่สำเร็จ'; $('status-text').textContent = job.error || job.message || ''; }
+  $('status-title').textContent = job.status === 'cancelled' ? 'ยกเลิกแล้ว' : 'สร้างไม่สำเร็จ'; $('status-text').textContent = job.error || job.message || ''; current = null; buttons();
 }
 
 function showResult(job) {
-  $('result-card').classList.remove('hidden');
-  const base = '/files/' + job.id + '/';
-  const files = job.files || {};
-  if (files.video) { $('video').src = base + 'video.mp4'; $('dl-video').href = base + 'video.mp4'; $('dl-video').classList.remove('hidden'); } else { $('video').removeAttribute('src'); $('dl-video').classList.add('hidden'); }
-  $('dl-audio').href = base + 'audio.wav'; $('dl-audio').classList.toggle('hidden', !files.audio);
-  $('dl-log').href = base + 'run.log';
-  const p = job.params, kv = $('result-kv'); kv.replaceChildren();
-  const bits = [job.mode === 'i2v' ? 'รูป→วิดีโอ' : 'ข้อความ→วิดีโอ', p.res || `${p.width}×${p.height}`, p.seconds + ' วินาที', p.steps + ' steps', 'seed ' + p.seed,
-    job.frames ? job.frames + ' เฟรม' : '', job.denoise_minutes ? `denoise ${job.denoise_minutes} นาที` : '', job.footprint_peak_gib ? `หน่วยความจำสูงสุด ${job.footprint_peak_gib} GiB` : ''].filter(Boolean);
-  for (const b of bits) { const s = document.createElement('span'); s.textContent = b; kv.append(s); }
-  $('result-title').textContent = p.prompt;
-  for (const w of job.warnings || []) $('result-kv').append(Object.assign(document.createElement('span'), {textContent: '⚠ ' + w}));
+  shown = job.id; only('result-card');
+  const base = '/files/' + job.id + '/', files = job.files || {}, p = job.params;
+  if (files.video) $('video').src = base + 'video.mp4'; else $('video').removeAttribute('src');
+  $('dl-video').href = base + 'video.mp4'; $('dl-video').hidden = !files.video; $('dl-audio').href = base + 'audio.wav'; $('dl-audio').hidden = !files.audio; $('dl-log').href = base + 'run.log';
+  $('result-length').textContent = p.seconds + ' วินาที'; $('result-title').textContent = p.prompt;
+  const facts = [job.mode === 'i2v' ? 'สร้างจากรูป' : 'สร้างจากข้อความ', p.res || `${p.width}×${p.height}`, p.steps + ' รอบ', 'seed ' + p.seed, job.frames ? job.frames + ' เฟรม' : '', job.denoise_minutes ? `ใช้เวลาสร้าง ${job.denoise_minutes} นาที` : '',
+    job.footprint_peak_gib ? `RAM สูงสุด ${job.footprint_peak_gib} GiB` : '', ...(job.warnings || []).map((w) => '⚠ ' + w)].filter(Boolean);
+  $('result-kv').replaceChildren(...facts.map((f) => el('span', {}, f))); drawGallery();
 }
-
-async function loadGallery() {
-  const {items} = await api('/api/gallery');
-  const box = $('gallery'); box.replaceChildren();
-  $('gallery-empty').classList.toggle('hidden', items.length > 0);
-  for (const j of items) {
-    const d = document.createElement('div'); d.className = 'thumb';
-    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = ''; if ((j.files || {}).strip) img.src = `/files/${j.id}/strip.png`;
-    const t = document.createElement('div'); t.textContent = j.params.prompt;
-    d.append(img, t); d.onclick = () => { showResult(j); window.scrollTo({top: 0, behavior: 'smooth'}); };
-    box.append(d);
-  }
+async function loadGallery() { library = (await api('/api/gallery')).items || []; drawGallery(); }
+function drawGallery() {
+  $('library').hidden = !library.length;
+  $('gallery').replaceChildren(...library.map((j) => {
+    const img = el('img', {loading: 'lazy', alt: ''}); if ((j.files || {}).strip) img.src = `/files/${j.id}/strip.png`;
+    return el('button', {className: 'thumb' + (shown === j.id ? ' cur' : ''), title: j.params.prompt, onclick: () => { if (!current) { showResult(j); scrollTo({top: 0, behavior: 'smooth'}); } }}, img, el('b', {}, j.params.prompt), el('small', {}, `${j.params.res || j.params.width + '×' + j.params.height} · ${j.params.seconds} วินาที`));
+  }));
 }
-
 $('go').onclick = submit;
 $('cancel').onclick = async () => { if (current) { await api(`/api/jobs/${current}/cancel`, {}); poll(); } };
-$('res').onchange = updateResNote;
-$('first').onchange = () => readFile($('first'), 'first', $('first-img'));
-$('last').onchange = () => readFile($('last'), 'last', $('last-img'));
-refreshStatus(); loadGallery(); setInterval(refreshStatus, 5000); addEventListener('halo-models', refreshStatus);
+$('res').onchange = $('seconds').oninput = $('steps').oninput = notes;
+refreshStatus().then(() => { if (info && info.running_job && !current) { current = info.running_job; buttons(); poll(); } });
+loadGallery(); setInterval(refreshStatus, 5000); addEventListener('halo-models', refreshStatus);
 </script>
 <script src="/models.js"></script>
 </body>
